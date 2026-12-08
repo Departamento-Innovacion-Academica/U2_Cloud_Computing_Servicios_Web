@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terraform en AWS · Autoescalado y Seguimiento de CPU</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Poppins (400, 500, 600, 700) y JetBrains Mono (400, 500, 600) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        inst: {
+                            dark: '#004F67',
+                            main: '#00779A',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Regla estricta: sin cursivas en toda la interfaz */
+        * {
+            font-style: normal !important;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #ffffff;
+            color: #1e293b;
+        }
+
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-ligatures: none;
+        }
+
+        /* Resaltado de sintaxis HCL claro */
+        .tok-comment { color: #6e7781; }
+        .tok-keyword { color: #cf222e; font-weight: 500; } /* resource */
+        .tok-type    { color: #8250df; font-weight: 500; } /* tipos, nombres de recurso y bloques anidados */
+        .tok-prop    { color: #0550ae; } /* referencias */
+        .tok-string  { color: #0a3069; } /* cadenas literales */
+        .tok-number  { color: #0550ae; font-weight: 500; } /* valores numéricos y booleanos */
+        .tok-plain   { color: #24292f; }
+
+        /* Contenedor principal de código */
+        .code-wrapper {
+            position: relative;
+            background-color: #dce4ea;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 12px 32px -8px rgba(0, 79, 103, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+        }
+
+        /* Área interna desplazable vertical y horizontalmente */
+        .code-scroll-area {
+            max-height: min(440px, 58vh);
+            overflow-y: auto;
+            overflow-x: auto;
+            overscroll-behavior: contain;
+        }
+
+        /* Difuminado e indicador inferior sutil cuando hay contenido oculto debajo */
+        .scroll-fade-bottom {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 44px;
+            background: linear-gradient(to bottom, rgba(220, 228, 234, 0), rgba(220, 228, 234, 0.96) 75%, #dce4ea 100%);
+            pointer-events: none;
+            border-bottom-left-radius: 1rem;
+            border-bottom-right-radius: 1rem;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 6px;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+
+        .scroll-fade-bottom.has-more {
+            opacity: 1;
+        }
+
+        @keyframes subtleChevronPulse {
+            0%, 100% { transform: translateY(0px); opacity: 0.72; }
+            50% { transform: translateY(2px); opacity: 1; }
+        }
+
+        .scroll-chevron-hint {
+            animation: subtleChevronPulse 2s ease-in-out infinite;
+            color: #004F67;
+        }
+
+        .code-block {
+            position: relative;
+            border-left: 3px solid transparent;
+            border-radius: 10px;
+            transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* Atenuación sutil de bloques no activos cuando el usuario explora el código */
+        .code-wrapper.has-hover .code-block:not(.is-active) {
+            opacity: 0.62;
+        }
+
+        /* Sombreado activo en tonos institucionales #00779A */
+        .code-block.is-active {
+            background-color: rgba(0, 119, 154, 0.10);
+            border-left-color: #00779A;
+            box-shadow: inset 0 0 0 1px rgba(0, 119, 154, 0.24);
+            opacity: 1;
+        }
+
+        /* Tooltip flotante con efecto Glassmorphism */
+        #cursorTooltip {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 50;
+            pointer-events: none;
+            width: max-content;
+            max-width: min(360px, calc(100vw - 24px));
+            background: rgba(255, 255, 255, 0.90);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 119, 154, 0.28);
+            box-shadow: 0 14px 30px -6px rgba(0, 79, 103, 0.18), 0 4px 10px -2px rgba(0, 0, 0, 0.05);
+            border-radius: 14px;
+            padding: 14px 16px;
+            opacity: 0;
+            transform: translate3d(0, 0, 0) scale(0.97);
+            transition: opacity 0.16s ease, transform 0.16s ease;
+            text-align: left;
+        }
+
+        #cursorTooltip.visible {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+        }
+
+        /* Píldora flotante superior */
+        .floating-pill {
+            background: rgba(220, 228, 234, 0.90);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 119, 154, 0.25);
+            box-shadow: 0 8px 22px -6px rgba(0, 79, 103, 0.14);
+        }
+
+        /* Barra de desplazamiento limpia y estilizada en tonos institucionales */
+        .code-scroll-area::-webkit-scrollbar {
+            height: 7px;
+            width: 7px;
+        }
+        .code-scroll-area::-webkit-scrollbar-track {
+            background: rgba(0, 79, 103, 0.08);
+            border-radius: 9999px;
+            margin: 6px;
+        }
+        .code-scroll-area::-webkit-scrollbar-thumb {
+            background: rgba(0, 119, 154, 0.42);
+            border-radius: 9999px;
+        }
+        .code-scroll-area::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 79, 103, 0.65);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 selection:bg-[#00779A]/20 selection:text-[#004F67]">
+
+    <!-- Contenedor único y centrado con la instrucción flotante en la parte superior -->
+    <main class="w-full max-w-4xl my-auto flex flex-col items-center gap-4 sm:gap-5">
+        <!-- Píldora de instrucción flotante ubicada arriba del bloque de código -->
+        <div class="floating-pill z-40 max-w-full px-4 py-2 rounded-2xl sm:rounded-full flex items-center justify-center gap-2.5 text-xs sm:text-[13px] font-medium text-[#004F67] select-none text-center leading-snug">
+            <span class="w-2 h-2 rounded-full bg-[#00779A] shrink-0"></span>
+            <span>Use las barras de navegación para deslizar el código y sitúe el cursor sobre cada bloque para explorar su función</span>
+        </div>
+
+        <div id="codeWrapper" class="code-wrapper w-full rounded-2xl overflow-hidden">
+            <div id="codeScrollArea" class="code-scroll-area p-3 sm:p-5 md:p-6">
+                <div id="codeBlocksContainer" class="code-font text-[12.5px] sm:text-[13.5px] md:text-[14px] leading-[1.68] flex flex-col gap-3 min-w-max">
+                    <!-- Los 3 bloques lógicos del código HCL se renderizan desde JavaScript -->
+                </div>
+            </div>
+
+            <!-- Difuminado inferior e indicador discreto cuando existe más código debajo -->
+            <div id="scrollFadeBottom" class="scroll-fade-bottom" aria-hidden="true">
+                <svg class="scroll-chevron-hint w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 7.5L10 12.5L15 7.5"></path>
+                </svg>
+            </div>
+        </div>
+    </main>
+
+    <!-- Tooltip flotante dinámico que sigue el puntero del ratón -->
+    <div id="cursorTooltip" role="tooltip" aria-hidden="true">
+        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span id="tooltipBadge" class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#00779A]/12 text-[#00779A]">
+                Bloque 1 · Terraform HCL
+            </span>
+            <h3 id="tooltipTitle" class="text-[13.5px] font-semibold text-[#004F67] leading-snug">
+                Título del bloque
+            </h3>
+        </div>
+        <p id="tooltipDescription" class="text-[12.5px] font-normal text-slate-600 leading-relaxed">
+            Explicación detallada del bloque seleccionado.
+        </p>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * DEFINICIÓN DE LOS 3 BLOQUES LÓGICOS DE AUTOESCALADO EN AWS (TERRAFORM HCL)
+         * ============================================================================
+         */
+        const codeBlocksData = [
+            {
+                badge: 'Bloque 1 · Terraform HCL',
+                title: 'Plantilla de lanzamiento (Launch Template)',
+                description: 'Define el plano base inmutable de las instancias EC2 que se crearán automáticamente: establece un prefijo único para los nombres, la imagen del sistema operativo mediante variable y el tamaño de cómputo (t3.small).',
+                lines: [
+                    '<span class="tok-keyword">resource</span> <span class="tok-type">"aws_launch_template"</span> <span class="tok-type">"aplicacion"</span> <span class="tok-plain">{</span>',
+                    '  <span class="tok-plain">name_prefix   = </span><span class="tok-string">"aplicacion-unidad2-"</span>',
+                    '  <span class="tok-plain">image_id      = </span><span class="tok-prop">var.ami_aplicacion</span>',
+                    '  <span class="tok-plain">instance_type = </span><span class="tok-string">"t3.small"</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 2 · Terraform HCL',
+                title: 'Grupo de autoescalado (Auto Scaling Group)',
+                description: 'Administra el ciclo de vida y la alta disponibilidad de entre 2 y 10 instancias distribuidas en las subredes privadas, delegando la verificación de salud al balanceador de carga (ELB) con un periodo de gracia de 120 segundos y propagando etiquetas de gobierno al lanzar cada nodo.',
+                lines: [
+                    '<span class="tok-keyword">resource</span> <span class="tok-type">"aws_autoscaling_group"</span> <span class="tok-type">"aplicacion"</span> <span class="tok-plain">{</span>',
+                    '  <span class="tok-plain">name                  = </span><span class="tok-string">"grupo-aplicacion-unidad2"</span>',
+                    '  <span class="tok-plain">min_size              = </span><span class="tok-number">2</span>',
+                    '  <span class="tok-plain">max_size              = </span><span class="tok-number">10</span>',
+                    '  <span class="tok-plain">vpc_zone_identifier   = </span><span class="tok-prop">aws_subnet.privada[*].id</span>',
+                    '  <span class="tok-plain">health_check_type     = </span><span class="tok-string">"ELB"</span>',
+                    '  <span class="tok-plain">health_check_grace_period = </span><span class="tok-number">120</span>',
+                    '',
+                    '  <span class="tok-type">launch_template</span> <span class="tok-plain">{</span>',
+                    '    <span class="tok-plain">id      = </span><span class="tok-prop">aws_launch_template.aplicacion.id</span>',
+                    '    <span class="tok-plain">version = </span><span class="tok-string">"$Latest"</span>',
+                    '  <span class="tok-plain">}</span>',
+                    '',
+                    '  <span class="tok-type">tag</span> <span class="tok-plain">{</span>',
+                    '    <span class="tok-plain">key                 = </span><span class="tok-string">"centro_costo"</span>',
+                    '    <span class="tok-plain">value               = </span><span class="tok-string">"equipo-plataforma"</span>',
+                    '    <span class="tok-plain">propagate_at_launch = </span><span class="tok-number">true</span>',
+                    '  <span class="tok-plain">}</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 3 · Terraform HCL',
+                title: 'Política de seguimiento de objetivo (Target Tracking)',
+                description: 'Ajusta automáticamente la capacidad del grupo para mantener la utilización promedio de CPU alrededor del 60 %, respetando un tiempo estimado de calentamiento de 180 segundos antes de evaluar las métricas de las instancias recién creadas.',
+                lines: [
+                    '<span class="tok-keyword">resource</span> <span class="tok-type">"aws_autoscaling_policy"</span> <span class="tok-type">"cpu_objetivo"</span> <span class="tok-plain">{</span>',
+                    '  <span class="tok-plain">name                      = </span><span class="tok-string">"seguimiento-cpu-60"</span>',
+                    '  <span class="tok-plain">autoscaling_group_name    = </span><span class="tok-prop">aws_autoscaling_group.aplicacion.name</span>',
+                    '  <span class="tok-plain">policy_type               = </span><span class="tok-string">"TargetTrackingScaling"</span>',
+                    '  <span class="tok-plain">estimated_instance_warmup = </span><span class="tok-number">180</span>',
+                    '',
+                    '  <span class="tok-type">target_tracking_configuration</span> <span class="tok-plain">{</span>',
+                    '    <span class="tok-type">predefined_metric_specification</span> <span class="tok-plain">{</span>',
+                    '      <span class="tok-plain">predefined_metric_type = </span><span class="tok-string">"ASGAverageCPUUtilization"</span>',
+                    '    <span class="tok-plain">}</span>',
+                    '    <span class="tok-plain">target_value = </span><span class="tok-number">60.0</span>',
+                    '  <span class="tok-plain">}</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * RENDERIZADO E INTERACCIÓN CON EL CURSOR
+         * ============================================================================
+         */
+        const codeWrapper = document.getElementById('codeWrapper');
+        const codeScrollArea = document.getElementById('codeScrollArea');
+        const scrollFadeBottom = document.getElementById('scrollFadeBottom');
+        const blocksContainer = document.getElementById('codeBlocksContainer');
+        const tooltip = document.getElementById('cursorTooltip');
+        const tooltipBadge = document.getElementById('tooltipBadge');
+        const tooltipTitle = document.getElementById('tooltipTitle');
+        const tooltipDescription = document.getElementById('tooltipDescription');
+
+        let activeBlockElement = null;
+        let autoScrollCancelled = false;
+        let autoScrollRafId = null;
+        let autoScrollTimeoutId = null;
+
+        function renderCodeBlocks() {
+            blocksContainer.innerHTML = '';
+
+            codeBlocksData.forEach((block, index) => {
+                // Contenedor del bloque interactivo (data-block="0", "1", "2")
+                const blockEl = document.createElement('div');
+                blockEl.className = 'code-block px-3 py-2 sm:px-4 sm:py-2.5 cursor-default';
+                blockEl.dataset.block = index;
+
+                // Líneas internas del bloque
+                block.lines.forEach(lineHtml => {
+                    const pre = document.createElement('pre');
+                    pre.className = 'm-0 whitespace-pre font-inherit min-h-[1.68em]';
+                    pre.innerHTML = lineHtml;
+                    blockEl.appendChild(pre);
+                });
+
+                // Eventos de puntero para sombreado y actualización del tooltip
+                blockEl.addEventListener('pointerenter', (e) => {
+                    cancelAutoScrollPreview();
+                    activateBlock(blockEl, block);
+                    if (e.pointerType === 'mouse') {
+                        positionTooltip(e.clientX, e.clientY);
+                    }
+                });
+
+                blockEl.addEventListener('pointermove', (e) => {
+                    if (e.pointerType === 'mouse') {
+                        positionTooltip(e.clientX, e.clientY);
+                    }
+                });
+
+                // Soporte táctil/clic para dispositivos móviles o tablets
+                blockEl.addEventListener('click', (e) => {
+                    cancelAutoScrollPreview();
+                    activateBlock(blockEl, block);
+                    const rect = blockEl.getBoundingClientRect();
+                    const x = e.clientX || (rect.left + rect.width / 2);
+                    const y = e.clientY || (rect.top + rect.height / 2);
+                    positionTooltip(x, y);
+                });
+
+                blocksContainer.appendChild(blockEl);
+            });
+        }
+
+        function activateBlock(element, blockData) {
+            if (activeBlockElement && activeBlockElement !== element) {
+                activeBlockElement.classList.remove('is-active');
+            }
+            activeBlockElement = element;
+            element.classList.add('is-active');
+            codeWrapper.classList.add('has-hover');
+
+            tooltipBadge.textContent = blockData.badge;
+            tooltipTitle.textContent = blockData.title;
+            tooltipDescription.textContent = blockData.description;
+            tooltip.classList.add('visible');
+            tooltip.setAttribute('aria-hidden', 'false');
+        }
+
+        function deactivateAllBlocks() {
+            if (activeBlockElement) {
+                activeBlockElement.classList.remove('is-active');
+                activeBlockElement = null;
+            }
+            codeWrapper.classList.remove('has-hover');
+            tooltip.classList.remove('visible');
+            tooltip.setAttribute('aria-hidden', 'true');
+        }
+
+        /**
+         * Calcula la posición óptima del tooltip respecto al cursor,
+         * garantizando que nunca se desborde por ninguno de los 4 bordes de la ventana.
+         */
+        function positionTooltip(clientX, clientY) {
+            const offset = 18;
+            const margin = 12;
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+
+            // Medir dimensiones actuales del tooltip
+            const tipRect = tooltip.getBoundingClientRect();
+            const tipWidth = tipRect.width || 340;
+            const tipHeight = tipRect.height || 130;
+
+            // Posición horizontal preferida: a la derecha del cursor
+            let left = clientX + offset;
+            if (left + tipWidth + margin > viewportWidth) {
+                left = clientX - tipWidth - offset;
+            }
+            left = Math.max(margin, Math.min(left, viewportWidth - tipWidth - margin));
+
+            // Posición vertical preferida: ligeramente debajo del cursor
+            let top = clientY + offset;
+            if (top + tipHeight + margin > viewportHeight) {
+                top = clientY - tipHeight - offset;
+            }
+            top = Math.max(margin, Math.min(top, viewportHeight - tipHeight - margin));
+
+            tooltip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+        }
+
+        // Ocultar tooltip y restaurar opacidad al salir del área del código
+        blocksContainer.addEventListener('pointerleave', (e) => {
+            if (e.pointerType === 'mouse') {
+                deactivateAllBlocks();
+            }
+        });
+
+        // Ocultar tooltip al tocar fuera en pantallas táctiles
+        document.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse' && !blocksContainer.contains(e.target)) {
+                deactivateAllBlocks();
+            }
+        });
+
+        /**
+         * ============================================================================
+         * INDICADOR DE DESPLAZAMIENTO Y ANIMACIÓN AUTOMÁTICA DE VISTA PREVIA
+         * ============================================================================
+         */
+        function updateBottomScrollIndicator() {
+            const maxScroll = codeScrollArea.scrollHeight - codeScrollArea.clientHeight;
+            const remaining = maxScroll - codeScrollArea.scrollTop;
+            if (maxScroll > 8 && remaining > 10) {
+                scrollFadeBottom.classList.add('has-more');
+            } else {
+                scrollFadeBottom.classList.remove('has-more');
+            }
+        }
+
+        function cancelAutoScrollPreview() {
+            autoScrollCancelled = true;
+            if (autoScrollTimeoutId !== null) {
+                clearTimeout(autoScrollTimeoutId);
+                autoScrollTimeoutId = null;
+            }
+            if (autoScrollRafId !== null) {
+                cancelAnimationFrame(autoScrollRafId);
+                autoScrollRafId = null;
+            }
+        }
+
+        // Curva de aceleración y desaceleración suave (ease-in-out cúbica)
+        function easeInOutCubic(t) {
+            return t < 0.5
+                ? 4 * t * t * t
+                : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        function animateScrollTo(targetScrollTop, durationMs) {
+            return new Promise((resolve) => {
+                if (autoScrollCancelled) {
+                    resolve(false);
+                    return;
+                }
+
+                const startScrollTop = codeScrollArea.scrollTop;
+                const distance = targetScrollTop - startScrollTop;
+                if (Math.abs(distance) < 1) {
+                    resolve(true);
+                    return;
+                }
+
+                const startTime = performance.now();
+
+                function step(now) {
+                    if (autoScrollCancelled) {
+                        resolve(false);
+                        return;
+                    }
+
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / durationMs, 1);
+                    const eased = easeInOutCubic(progress);
+
+                    codeScrollArea.scrollTop = startScrollTop + distance * eased;
+                    updateBottomScrollIndicator();
+
+                    if (progress < 1) {
+                        autoScrollRafId = requestAnimationFrame(step);
+                    } else {
+                        autoScrollRafId = null;
+                        resolve(true);
+                    }
+                }
+
+                autoScrollRafId = requestAnimationFrame(step);
+            });
+        }
+
+        function waitMs(ms) {
+            return new Promise((resolve) => {
+                if (autoScrollCancelled) {
+                    resolve(false);
+                    return;
+                }
+                autoScrollTimeoutId = setTimeout(() => {
+                    autoScrollTimeoutId = null;
+                    resolve(!autoScrollCancelled);
+                }, ms);
+            });
+        }
+
+        async function runAutoScrollPreview() {
+            // Respetar preferencia del sistema operativo de movimiento reducido
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                return;
+            }
+
+            // Pausa inicial de 700 ms para que el lector ubique el bloque de código
+            const ready = await waitMs(700);
+            if (!ready || autoScrollCancelled) return;
+
+            const maxScroll = codeScrollArea.scrollHeight - codeScrollArea.clientHeight;
+            if (maxScroll <= 12) return;
+
+            // 1. Desplazamiento suave desde arriba (0) hasta el final del código
+            const downCompleted = await animateScrollTo(maxScroll, 1350);
+            if (!downCompleted || autoScrollCancelled) return;
+
+            // 2. Breve pausa de 500 ms en el fondo para apreciar el bloque final
+            const pauseCompleted = await waitMs(500);
+            if (!pauseCompleted || autoScrollCancelled) return;
+
+            // 3. Regreso suave hacia el inicio (scrollTop = 0)
+            await animateScrollTo(0, 1200);
+        }
+
+        // Cancelación inmediata ante cualquier interacción directa del usuario
+        ['wheel', 'touchstart', 'pointerdown'].forEach((evt) => {
+            codeScrollArea.addEventListener(evt, cancelAutoScrollPreview, { passive: true });
+        });
+
+        window.addEventListener('keydown', (e) => {
+            const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
+            if (scrollKeys.includes(e.key)) {
+                cancelAutoScrollPreview();
+            }
+        }, { passive: true });
+
+        codeScrollArea.addEventListener('scroll', updateBottomScrollIndicator, { passive: true });
+        window.addEventListener('resize', updateBottomScrollIndicator, { passive: true });
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCodeBlocks();
+            updateBottomScrollIndicator();
+            runAutoScrollPreview();
+        });
+    </script>
+</body>
+</html>
