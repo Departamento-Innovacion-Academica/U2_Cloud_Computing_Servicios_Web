@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estructura Organizativa de Cuentas en la Nube</title>
+  <!-- Carga de la tipografía Poppins desde Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* Reinicio global y aplicación uniforme de la fuente Poppins */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background-color: #ffffff;
+      padding: 20px;
+    }
+
+    /* Tarjeta contenedora principal */
+    .diagrama-contenedor {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      background-color: #f4f4f4;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 64px 24px 26px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+    }
+
+    /* Barra superior con instrucción flotante y botón de control */
+    .barra-superior {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Instrucción flotante estilizada */
+    .instruccion-flotante {
+      pointer-events: auto;
+      background-color: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-left: 3.5px solid #0d2137;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(13, 33, 55, 0.08);
+      animation: floatInstruction 3.2s ease-in-out infinite;
+    }
+
+    .instruccion-flotante strong {
+      color: #0d2137;
+      font-weight: 700;
+    }
+
+    .instruccion-icono {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      background-color: #e2e8f0;
+      color: #0d2137;
+      border-radius: 50%;
+      font-size: 10.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    @keyframes floatInstruction {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-3px);
+      }
+    }
+
+    /* Botón de reiniciar animación */
+    .btn-replay {
+      pointer-events: auto;
+      background-color: #ffffff;
+      color: #0d2137;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .btn-replay:hover {
+      background-color: #0d2137;
+      color: #ffffff;
+      border-color: #0d2137;
+    }
+
+    .btn-replay:active {
+      transform: scale(0.96);
+    }
+
+    /* Lienzo SVG responsivo */
+    .svg-organizacion {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Animaciones de entrada secuencial con zoom leve y suave */
+    .nodo-animado {
+      opacity: 0;
+      cursor: default;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: zoomNodeIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.1s) forwards;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+    }
+
+    .nodo-animado:hover {
+      transform: scale(1.03);
+      filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.13));
+    }
+
+    .conector-animado {
+      opacity: 0;
+      animation: fadeLineIn 0.45s ease-out var(--delay, 0.3s) forwards;
+    }
+
+    @keyframes zoomNodeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.93);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes fadeLineIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .diagrama-contenedor {
+        padding-top: 86px;
+      }
+      .barra-superior {
+        flex-direction: column-reverse;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      .instruccion-flotante {
+        align-self: stretch;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="diagrama-contenedor" role="img" aria-label="Diagrama jerárquico de Cuenta de gestión, Unidades organizativas y Cuentas miembro">
+    <!-- Barra superior con instrucción flotante y botón de repetición -->
+    <div class="barra-superior">
+      <div class="instruccion-flotante" role="status" aria-live="polite">
+        <span class="instruccion-icono" aria-hidden="true">i</span>
+        <span>Haga clic sobre el botón <strong>'Repetir animación'</strong> para visualizar nuevamente la jerarquía de cuentas.</span>
+      </div>
+
+      <button class="btn-replay" id="btnReplay" title="Volver a reproducir la animación">
+        ↻ Repetir animación
+      </button>
+    </div>
+
+    <div id="contenidoAnimado">
+      <svg class="svg-organizacion" viewBox="0 0 1100 660" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Icono de usuario individual reutilizable -->
+          <g id="icono-usuario">
+            <circle cx="0" cy="-16" r="14" />
+            <path d="M -26,18 C -26,2 -14,-1 0,-1 C 14,-1 26,2 26,18 Z" />
+          </g>
+
+          <!-- Icono de grupo de 3 personas para Unidades Organizativas -->
+          <g id="icono-grupo">
+            <!-- Persona izquierda (detrás) -->
+            <circle cx="-27" cy="-9" r="9.5" />
+            <path d="M -43,16 C -43,5 -35,2 -27,2 C -21,2 -16,4 -13,9 C -18,11 -21,14 -22,16 Z" />
+            <!-- Persona derecha (detrás) -->
+            <circle cx="27" cy="-9" r="9.5" />
+            <path d="M 43,16 C 43,5 35,2 27,2 C 21,2 16,4 13,9 C 18,11 21,14 22,16 Z" />
+            <!-- Persona central (al frente) -->
+            <circle cx="0" cy="-13" r="11.5" />
+            <path d="M -21,16 C -21,3 -11,0 0,0 C 11,0 21,3 21,16 Z" />
+          </g>
+        </defs>
+
+        <!-- =========================================================
+             1. NIVEL SUPERIOR: CUENTA DE GESTIÓN
+             ========================================================= -->
+        <g class="nodo-animado" style="--delay: 0.1s">
+          <rect x="372" y="14" width="356" height="174" rx="22" fill="#d9e2ec" stroke="#0d2137" stroke-width="2.4" />
+          <use href="#icono-usuario" x="550" y="68" fill="#0d2137" />
+          
+          <text x="550" y="116" text-anchor="middle" fill="#0d2137" font-size="19" font-weight="700">
+            Cuenta de gestión
+          </text>
+          <text x="550" y="143" text-anchor="middle" fill="#1e293b" font-size="15.5" font-weight="400">
+            (facturación y políticas
+          </text>
+          <text x="550" y="164" text-anchor="middle" fill="#1e293b" font-size="15.5" font-weight="400">
+            centralizadas)
+          </text>
+        </g>
+
+        <!-- =========================================================
+             2. CONECTORES DE NIVEL 1 -> NIVEL 2 (UNIDADES ORGANIZATIVAS)
+             ========================================================= -->
+        <g class="conector-animado" style="--delay: 0.32s" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Tronco vertical central -->
+          <line x1="550" y1="188" x2="550" y2="219" stroke="#0d2137" />
+
+          <!-- Rama izquierda azul -> UO Seguridad -->
+          <path d="M 550,219 L 156,219 L 156,258" stroke="#0d66b2" />
+          <polygon points="156,264 147,252 165,252" fill="#0d66b2" stroke="none" />
+
+          <!-- Rama central verde -> UO Carga de trabajo -->
+          <line x1="550" y1="219" x2="550" y2="258" stroke="#1b6e2c" />
+          <polygon points="550,264 541,252 559,252" fill="#1b6e2c" stroke="none" />
+
+          <!-- Rama derecha morada -> UO Entornos no productivos -->
+          <path d="M 550,219 L 948,219 L 948,258" stroke="#7524b3" />
+          <polygon points="948,264 939,252 957,252" fill="#7524b3" stroke="none" />
+        </g>
+
+        <!-- =========================================================
+             3. NIVEL INTERMEDIO: UNIDADES ORGANIZATIVAS (OUs)
+             ========================================================= -->
+        <!-- 3.1 Unidad organizativa de seguridad (Azul) -->
+        <g class="nodo-animado" style="--delay: 0.5s">
+          <rect x="20" y="272" width="278" height="146" rx="22" fill="#c7e6fd" stroke="#0d66b2" stroke-width="2.4" />
+          <use href="#icono-grupo" x="159" y="322" fill="#0d66b2" />
+          
+          <text x="159" y="370" text-anchor="middle" fill="#0d2137" font-size="15.5" font-weight="700">
+            Unidad organizativa
+          </text>
+          <text x="159" y="391" text-anchor="middle" fill="#0d2137" font-size="15.5" font-weight="700">
+            de seguridad
+          </text>
+        </g>
+
+        <!-- 3.2 Unidad organizativa de carga de trabajo (Verde) -->
+        <g class="nodo-animado" style="--delay: 0.62s">
+          <rect x="404" y="272" width="292" height="146" rx="22" fill="#c9edd0" stroke="#1b6e2c" stroke-width="2.4" />
+          <use href="#icono-grupo" x="550" y="322" fill="#1b6e2c" />
+          
+          <text x="550" y="370" text-anchor="middle" fill="#0d2137" font-size="15.5" font-weight="700">
+            Unidad organizativa
+          </text>
+          <text x="550" y="391" text-anchor="middle" fill="#0d2137" font-size="15.5" font-weight="700">
+            de carga de trabajo
+          </text>
+        </g>
+
+        <!-- 3.3 Unidad organizativa de entornos no productivos (Morada) -->
+        <g class="nodo-animado" style="--delay: 0.74s">
+          <rect x="816" y="272" width="264" height="158" rx="22" fill="#e6d3f7" stroke="#7524b3" stroke-width="2.4" />
+          <use href="#icono-grupo" x="948" y="322" fill="#7524b3" />
+          
+          <text x="948" y="368" text-anchor="middle" fill="#0d2137" font-size="15" font-weight="700">
+            Unidad organizativa
+          </text>
+          <text x="948" y="388" text-anchor="middle" fill="#0d2137" font-size="15" font-weight="700">
+            de entornos no
+          </text>
+          <text x="948" y="408" text-anchor="middle" fill="#0d2137" font-size="15" font-weight="700">
+            productivos
+          </text>
+        </g>
+
+        <!-- =========================================================
+             4. CONECTORES DE NIVEL 2 -> NIVEL 3 (CUENTAS MIEMBRO)
+             ========================================================= -->
+        <!-- Conectores Azules (Seguridad -> 2 cuentas) -->
+        <g class="conector-animado" style="--delay: 0.9s" fill="none" stroke="#0d66b2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="159" y1="418" x2="159" y2="448" />
+          <line x1="85" y1="448" x2="233" y2="448" />
+          
+          <line x1="85" y1="448" x2="85" y2="482" />
+          <polygon points="85,489 76,478 94,478" fill="#0d66b2" stroke="none" />
+
+          <line x1="233" y1="448" x2="233" y2="482" />
+          <polygon points="233,489 224,478 242,478" fill="#0d66b2" stroke="none" />
+        </g>
+
+        <!-- Conectores Verdes (Carga de trabajo -> 3 cuentas) -->
+        <g class="conector-animado" style="--delay: 1.02s" fill="none" stroke="#1b6e2c" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="550" y1="418" x2="550" y2="448" />
+          <line x1="403" y1="448" x2="697" y2="448" />
+
+          <!-- Izquierda -> Equipo A -->
+          <line x1="403" y1="448" x2="403" y2="482" />
+          <polygon points="403,489 394,478 412,478" fill="#1b6e2c" stroke="none" />
+
+          <!-- Centro -> Equipo B -->
+          <line x1="550" y1="448" x2="550" y2="482" />
+          <polygon points="550,489 541,478 559,478" fill="#1b6e2c" stroke="none" />
+
+          <!-- Derecha -> Equipo C -->
+          <line x1="697" y1="448" x2="697" y2="482" />
+          <polygon points="697,489 688,478 706,478" fill="#1b6e2c" stroke="none" />
+        </g>
+
+        <!-- Conector Morado (Entornos no productivos -> 1 cuenta) -->
+        <g class="conector-animado" style="--delay: 1.14s" fill="none" stroke="#7524b3" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="948" y1="430" x2="948" y2="482" />
+          <polygon points="948,489 939,478 957,478" fill="#7524b3" stroke="none" />
+        </g>
+
+        <!-- =========================================================
+             5. NIVEL INFERIOR: CUENTAS MIEMBRO
+             ========================================================= -->
+        <!-- 5.1 Cuenta de registro de auditoría -->
+        <g class="nodo-animado" style="--delay: 1.05s">
+          <rect x="16" y="497" width="138" height="148" rx="18" fill="#d6edfe" stroke="#0d66b2" stroke-width="2.2" />
+          <use href="#icono-usuario" x="85" y="538" fill="#0d66b2" />
+          <text x="85" y="582" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            Cuenta de
+          </text>
+          <text x="85" y="601" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            registro de
+          </text>
+          <text x="85" y="620" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            auditoría
+          </text>
+        </g>
+
+        <!-- 5.2 Cuenta de seguridad -->
+        <g class="nodo-animado" style="--delay: 1.13s">
+          <rect x="166" y="497" width="138" height="148" rx="18" fill="#d6edfe" stroke="#0d66b2" stroke-width="2.2" />
+          <use href="#icono-usuario" x="235" y="538" fill="#0d66b2" />
+          <text x="235" y="582" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            Cuenta de
+          </text>
+          <text x="235" y="601" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            seguridad
+          </text>
+        </g>
+
+        <!-- 5.3 Cuenta de equipo A -->
+        <g class="nodo-animado" style="--delay: 1.21s">
+          <rect x="336" y="497" width="136" height="148" rx="18" fill="#d9f4de" stroke="#1b6e2c" stroke-width="2.2" />
+          <use href="#icono-usuario" x="404" y="538" fill="#1b6e2c" />
+          <text x="404" y="582" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            Cuenta de
+          </text>
+          <text x="404" y="601" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            equipo A
+          </text>
+        </g>
+
+        <!-- 5.4 Cuenta de equipo B -->
+        <g class="nodo-animado" style="--delay: 1.29s">
+          <rect x="482" y="497" width="136" height="148" rx="18" fill="#d9f4de" stroke="#1b6e2c" stroke-width="2.2" />
+          <use href="#icono-usuario" x="550" y="538" fill="#1b6e2c" />
+          <text x="550" y="582" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            Cuenta de
+          </text>
+          <text x="550" y="601" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            equipo B
+          </text>
+        </g>
+
+        <!-- 5.5 Cuenta de equipo C -->
+        <g class="nodo-animado" style="--delay: 1.37s">
+          <rect x="628" y="497" width="136" height="148" rx="18" fill="#d9f4de" stroke="#1b6e2c" stroke-width="2.2" />
+          <use href="#icono-usuario" x="696" y="538" fill="#1b6e2c" />
+          <text x="696" y="582" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            Cuenta de
+          </text>
+          <text x="696" y="601" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            equipo C
+          </text>
+        </g>
+
+        <!-- 5.6 Cuenta de pruebas y aprendizaje -->
+        <g class="nodo-animado" style="--delay: 1.45s">
+          <rect x="871" y="497" width="154" height="148" rx="18" fill="#ead9f9" stroke="#7524b3" stroke-width="2.2" />
+          <use href="#icono-usuario" x="948" y="538" fill="#0d2137" />
+          <text x="948" y="582" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            Cuenta de
+          </text>
+          <text x="948" y="601" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            pruebas y
+          </text>
+          <text x="948" y="620" text-anchor="middle" fill="#0d2137" font-size="13.5" font-weight="500">
+            aprendizaje
+          </text>
+        </g>
+
+      </svg>
+    </div>
+  </main>
+
+  <script>
+    const btnReplay = document.getElementById('btnReplay');
+    const contenidoAnimado = document.getElementById('contenidoAnimado');
+
+    // Reinicia las animaciones de entrada del diagrama sin recargar la página
+    btnReplay.addEventListener('click', () => {
+      try {
+        contenidoAnimado.style.display = 'none';
+        void contenidoAnimado.offsetWidth; // Fuerza reflujo del DOM
+        contenidoAnimado.style.display = 'block';
+      } catch (error) {
+        console.error('Error al reiniciar la animación:', error);
+      }
+    });
+  </script>
+
+</body>
+</html>

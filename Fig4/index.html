@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ciclo de Monitoreo y Escalamiento Automático</title>
+  <!-- Carga de la tipografía Poppins desde Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* Reinicio global y aplicación uniforme de la fuente Poppins */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background-color: #ffffff;
+      padding: 20px;
+    }
+
+    /* Tarjeta contenedora principal */
+    .diagrama-contenedor {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      background-color: #f4f4f4;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 64px 24px 26px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+    }
+
+    /* Barra superior con instrucción flotante y botón de control */
+    .barra-superior {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Instrucción flotante estilizada */
+    .instruccion-flotante {
+      pointer-events: auto;
+      background-color: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-left: 3.5px solid #481d88;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(72, 29, 136, 0.08);
+      animation: floatInstruction 3.2s ease-in-out infinite;
+    }
+
+    .instruccion-flotante strong {
+      color: #481d88;
+      font-weight: 700;
+    }
+
+    .instruccion-icono {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      background-color: #ede9fe;
+      color: #481d88;
+      border-radius: 50%;
+      font-size: 10.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    @keyframes floatInstruction {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-3px);
+      }
+    }
+
+    /* Botón de reiniciar animación */
+    .btn-replay {
+      pointer-events: auto;
+      background-color: #ffffff;
+      color: #481d88;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .btn-replay:hover {
+      background-color: #481d88;
+      color: #ffffff;
+      border-color: #481d88;
+    }
+
+    .btn-replay:active {
+      transform: scale(0.96);
+    }
+
+    /* Lienzo SVG responsivo */
+    .svg-ciclo-monitoreo {
+      width: 100%;
+      max-width: 840px;
+      margin: 0 auto;
+      height: auto;
+      display: block;
+    }
+
+    /* Animaciones de entrada secuencial con zoom leve y suave */
+    .fase-animada {
+      opacity: 0;
+      cursor: default;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: zoomNodeIn 0.58s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.1s) forwards;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+    }
+
+    .fase-animada:hover {
+      transform: scale(1.028);
+      filter: drop-shadow(0 8px 16px rgba(72, 29, 136, 0.16));
+    }
+
+    .flecha-ciclica {
+      opacity: 0;
+      animation: fadeArrowIn 0.45s ease-out var(--delay, 0.3s) forwards;
+    }
+
+    @keyframes zoomNodeIn {
+      from {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes fadeArrowIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .diagrama-contenedor {
+        padding-top: 86px;
+      }
+      .barra-superior {
+        flex-direction: column-reverse;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      .instruccion-flotante {
+        align-self: stretch;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="diagrama-contenedor" role="img" aria-label="Diagrama cíclico de 4 pasos del monitoreo y ajuste automático de capacidad en la nube">
+    <!-- Barra superior con instrucción flotante y botón de repetición -->
+    <div class="barra-superior">
+      <div class="instruccion-flotante" role="status" aria-live="polite">
+        <span class="instruccion-icono" aria-hidden="true">i</span>
+        <span>Haga clic sobre el botón <strong>'Repetir animación'</strong> para visualizar nuevamente el ciclo de monitoreo.</span>
+      </div>
+
+      <button class="btn-replay" id="btnReplay" title="Volver a reproducir la animación">
+        ↻ Repetir animación
+      </button>
+    </div>
+
+    <div id="contenidoAnimado">
+      <svg class="svg-ciclo-monitoreo" viewBox="0 0 880 860" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Icono reutilizable de servidor/instancia -->
+          <g id="icono-instancia">
+            <rect x="-15" y="-19" width="30" height="38" rx="6" fill="#3a1968" />
+            <line x1="-8" y1="-10" x2="8" y2="-10" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+            <line x1="-8" y1="-2" x2="4" y2="-2" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+            <circle cx="7" cy="9" r="3" fill="#ffffff" />
+          </g>
+        </defs>
+
+        <!-- =========================================================
+             FASE 1 (ARRIBA): AGENTE DE RECOLECCIÓN EN CADA INSTANCIA
+             ========================================================= -->
+        <g class="fase-animada" style="--delay: 0.1s">
+          <!-- Círculo principal lila claro -->
+          <circle cx="445" cy="200" r="142" fill="#e5dbf7" stroke="#c3aff0" stroke-width="2.2" />
+
+          <!-- Badge numerado 1 -->
+          <circle cx="445" cy="58" r="24" fill="#481d88" stroke="#ffffff" stroke-width="3" />
+          <text x="445" y="65" text-anchor="middle" fill="#ffffff" font-size="18.5" font-weight="700">1</text>
+
+          <!-- Icono antena / ondas de telemetría -->
+          <g transform="translate(445, 114)" fill="none" stroke="#481d88" stroke-width="3.2" stroke-linecap="round">
+            <circle cx="0" cy="-3" r="3" fill="#481d88" stroke="none" />
+            <path d="M -10,-12 A 14,14 0 0,0 -10,6" />
+            <path d="M 10,-12 A 14,14 0 0,1 10,6" />
+            <path d="M -19,-19 A 25,25 0 0,0 -19,13" />
+            <path d="M 19,-19 A 25,25 0 0,1 19,13" />
+            <circle cx="0" cy="14" r="9" />
+          </g>
+
+          <!-- Título de la fase 1 -->
+          <text x="445" y="168" text-anchor="middle" fill="#1e1035" font-size="16.5" font-weight="700">
+            Agente de
+          </text>
+          <text x="445" y="188" text-anchor="middle" fill="#1e1035" font-size="16.5" font-weight="700">
+            recolección en
+          </text>
+          <text x="445" y="208" text-anchor="middle" fill="#1e1035" font-size="16.5" font-weight="700">
+            cada instancia
+          </text>
+
+          <!-- Tres iconos de instancias -->
+          <use href="#icono-instancia" x="390" y="248" />
+          <use href="#icono-instancia" x="445" y="248" />
+          <use href="#icono-instancia" x="500" y="248" />
+
+          <text x="445" y="286" text-anchor="middle" fill="#1e1035" font-size="13" font-weight="500">
+            Instancias
+          </text>
+        </g>
+
+        <!-- Flecha 1 -> 2 (Curva superior derecha) -->
+        <g class="flecha-ciclica" style="--delay: 0.32s">
+          <path d="M 594,168 A 240,240 0 0,1 696,244" fill="none" stroke="#481d88" stroke-width="8" stroke-linecap="round" />
+          <polygon points="712,262 708,225 674,253" fill="#481d88" />
+        </g>
+
+        <!-- =========================================================
+             FASE 2 (DERECHA): SERVICIO DE MONITOREO CENTRALIZADO
+             ========================================================= -->
+        <g class="fase-animada" style="--delay: 0.48s">
+          <!-- Círculo principal lila medio -->
+          <circle cx="708" cy="442" r="142" fill="#dec2fc" stroke="#a86ef2" stroke-width="2.2" />
+
+          <!-- Badge numerado 2 -->
+          <circle cx="708" cy="300" r="24" fill="#481d88" stroke="#ffffff" stroke-width="3" />
+          <text x="708" y="307" text-anchor="middle" fill="#ffffff" font-size="18.5" font-weight="700">2</text>
+
+          <!-- Icono Monitor con métricas y barras -->
+          <g transform="translate(708, 368)">
+            <!-- Marco del monitor -->
+            <rect x="-46" y="-28" width="92" height="58" rx="9" fill="#2c1252" />
+            <!-- Pantalla interior blanca -->
+            <rect x="-38" y="-20" width="76" height="42" rx="4" fill="#ffffff" />
+            <!-- Línea de tendencia -->
+            <polyline points="-30,8 -18,-3 -8,3 4,-11" fill="none" stroke="#2c1252" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="-30" cy="8" r="3.2" fill="#2c1252" />
+            <circle cx="-18" cy="-3" r="3.2" fill="#2c1252" />
+            <circle cx="-8" cy="3" r="3.2" fill="#2c1252" />
+            <circle cx="4" cy="-11" r="3.2" fill="#2c1252" />
+            <!-- Barras verticales -->
+            <rect x="14" y="1" width="5" height="14" rx="2" fill="#2c1252" />
+            <rect x="22" y="-6" width="5" height="21" rx="2" fill="#2c1252" />
+            <rect x="30" y="-12" width="5" height="27" rx="2" fill="#2c1252" />
+            <!-- Base del monitor -->
+            <rect x="-7" y="30" width="14" height="8" fill="#2c1252" />
+            <line x1="-22" y1="38" x2="22" y2="38" stroke="#2c1252" stroke-width="4.5" stroke-linecap="round" />
+          </g>
+
+          <!-- Líneas conectoras curvas hacia las 3 instancias -->
+          <g fill="none" stroke="#2c1252" stroke-width="2.4" stroke-linecap="round">
+            <path d="M 656,422 Q 646,434 646,445" />
+            <line x1="708" y1="422" x2="708" y2="445" />
+            <path d="M 760,422 Q 770,434 770,445" />
+          </g>
+
+          <!-- Tres iconos de instancias -->
+          <use href="#icono-instancia" x="646" y="472" />
+          <use href="#icono-instancia" x="708" y="472" />
+          <use href="#icono-instancia" x="770" y="472" />
+
+          <!-- Título de la fase 2 -->
+          <text x="708" y="516" text-anchor="middle" fill="#1e1035" font-size="16" font-weight="700">
+            Servicio de
+          </text>
+          <text x="708" y="536" text-anchor="middle" fill="#1e1035" font-size="16" font-weight="700">
+            monitoreo
+          </text>
+          <text x="708" y="556" text-anchor="middle" fill="#1e1035" font-size="16" font-weight="700">
+            centralizado
+          </text>
+        </g>
+
+        <!-- Flecha 2 -> 3 (Curva inferior derecha) -->
+        <g class="flecha-ciclica" style="--delay: 0.7s">
+          <path d="M 716,592 A 240,240 0 0,1 624,692" fill="none" stroke="#481d88" stroke-width="8" stroke-linecap="round" />
+          <polygon points="602,704 639,708 616,670" fill="#481d88" />
+        </g>
+
+        <!-- =========================================================
+             FASE 3 (ABAJO): EVALUACIÓN DE UMBRALES Y OBJETIVOS
+             ========================================================= -->
+        <g class="fase-animada" style="--delay: 0.86s">
+          <!-- Círculo principal lila vibrante -->
+          <circle cx="445" cy="702" r="142" fill="#cfa3fa" stroke="#934ce8" stroke-width="2.2" />
+
+          <!-- Badge numerado 3 -->
+          <circle cx="445" cy="560" r="24" fill="#481d88" stroke="#ffffff" stroke-width="3" />
+          <text x="445" y="567" text-anchor="middle" fill="#ffffff" font-size="18.5" font-weight="700">3</text>
+
+          <!-- Icono Balanza de evaluación -->
+          <g transform="translate(445, 622)" fill="none" stroke="#2c1252" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Base y mástil -->
+            <line x1="-22" y1="22" x2="22" y2="22" stroke-width="4.5" />
+            <line x1="0" y1="-22" x2="0" y2="22" />
+            <line x1="-30" y1="-15" x2="30" y2="-15" />
+            <!-- Platillo izquierdo -->
+            <polyline points="-30,-15 -40,6 -20,6 -30,-15" stroke-width="2.2" />
+            <path d="M -42,6 A 12,7 0 0,0 -18,6 Z" fill="#2c1252" stroke="none" />
+            <!-- Platillo derecho -->
+            <polyline points="30,-15 20,6 40,6 30,-15" stroke-width="2.2" />
+            <path d="M 18,6 A 12,7 0 0,0 42,6 Z" fill="#2c1252" stroke="none" />
+          </g>
+
+          <!-- Título de la fase 3 -->
+          <text x="445" y="676" text-anchor="middle" fill="#1e1035" font-size="16" font-weight="700">
+            Evaluación de
+          </text>
+          <text x="445" y="697" text-anchor="middle" fill="#1e1035" font-size="16" font-weight="700">
+            umbrales y objetivos
+          </text>
+
+          <!-- Icono Checklist inferior -->
+          <g transform="translate(445, 766)">
+            <rect x="-28" y="-36" width="56" height="72" rx="10" fill="#ffffff" stroke="#2c1252" stroke-width="3.6" />
+            <!-- Clip superior -->
+            <rect x="-10" y="-41" width="20" height="9" rx="4" fill="#2c1252" />
+            <!-- 3 ítems de verificación -->
+            <polyline points="-18,-17 -14,-13 -8,-20" fill="none" stroke="#2c1252" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="-1" y1="-16" x2="17" y2="-16" stroke="#2c1252" stroke-width="3" stroke-linecap="round" />
+
+            <polyline points="-18,0 -14,4 -8,-3" fill="none" stroke="#2c1252" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="-1" y1="1" x2="17" y2="1" stroke="#2c1252" stroke-width="3" stroke-linecap="round" />
+
+            <polyline points="-18,17 -14,21 -8,14" fill="none" stroke="#2c1252" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="-1" y1="18" x2="17" y2="18" stroke="#2c1252" stroke-width="3" stroke-linecap="round" />
+          </g>
+        </g>
+
+        <!-- Flecha 3 -> 4 (Curva inferior izquierda) -->
+        <g class="flecha-ciclica" style="--delay: 1.08s">
+          <path d="M 294,704 A 240,240 0 0,1 196,626" fill="none" stroke="#481d88" stroke-width="8" stroke-linecap="round" />
+          <polygon points="180,608 183,645 218,617" fill="#481d88" />
+        </g>
+
+        <!-- =========================================================
+             FASE 4 (IZQUIERDA): ACCIÓN AUTOMÁTICA (ALARMA O ESCALADO)
+             ========================================================= -->
+        <g class="fase-animada" style="--delay: 1.24s">
+          <!-- Círculo principal morado intenso -->
+          <circle cx="182" cy="442" r="148" fill="#5e2b9e" />
+
+          <!-- Badge numerado 4 -->
+          <circle cx="182" cy="294" r="24" fill="#481d88" stroke="#ffffff" stroke-width="3" />
+          <text x="182" y="301" text-anchor="middle" fill="#ffffff" font-size="18.5" font-weight="700">4</text>
+
+          <!-- Título blanco superior -->
+          <text x="182" y="352" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">
+            Acción automática:
+          </text>
+          <text x="182" y="373" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">
+            alarma o ajuste
+          </text>
+          <text x="182" y="394" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">
+            de capacidad
+          </text>
+
+          <!-- Bifurcación blanca hacia las dos subtarjetas -->
+          <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="182" y1="406" x2="182" y2="424" />
+            <line x1="112" y1="424" x2="252" y2="424" />
+            <line x1="112" y1="424" x2="112" y2="448" />
+            <line x1="252" y1="424" x2="252" y2="448" />
+          </g>
+
+          <!-- Subtarjeta izquierda: Notificación de alarma -->
+          <g transform="translate(42, 456)">
+            <rect x="0" y="0" width="136" height="134" rx="16" fill="#ece3fa" stroke="#5e2b9e" stroke-width="2.2" />
+            
+            <!-- Icono Campana vibrante -->
+            <g transform="translate(68, 42)">
+              <path d="M 0,-18 C -10,-18 -16,-11 -16,-1 L -16,9 L -21,14 L 21,14 L 16,9 L 16,-1 C 16,-11 10,-18 0,-18 Z" fill="#481d88" />
+              <circle cx="0" cy="-20" r="3" fill="#481d88" />
+              <path d="M -5,16 A 5,5 0 0,0 5,16 Z" fill="#481d88" />
+              <!-- Ondas laterales de vibración -->
+              <path d="M -23,-8 A 14,14 0 0,0 -23,6" fill="none" stroke="#481d88" stroke-width="2.6" stroke-linecap="round" />
+              <path d="M 23,-8 A 14,14 0 0,1 23,6" fill="none" stroke="#481d88" stroke-width="2.6" stroke-linecap="round" />
+            </g>
+
+            <text x="68" y="88" text-anchor="middle" fill="#1e1035" font-size="13" font-weight="600">
+              Notificación
+            </text>
+            <text x="68" y="106" text-anchor="middle" fill="#1e1035" font-size="13" font-weight="600">
+              de alarma
+            </text>
+          </g>
+
+          <!-- Subtarjeta derecha: Ajuste de capacidad (escalar o reducir) -->
+          <g transform="translate(186, 456)">
+            <rect x="0" y="0" width="144" height="134" rx="16" fill="#ece3fa" stroke="#5e2b9e" stroke-width="2.2" />
+            
+            <!-- Icono Escalamiento (1 instancia -> 2 instancias) -->
+            <g transform="translate(72, 40)">
+              <use href="#icono-instancia" x="-32" y="2" transform="scale(0.82)" />
+              <line x1="-10" y1="2" x2="10" y2="2" stroke="#481d88" stroke-width="3" stroke-linecap="round" />
+              <use href="#icono-instancia" x="34" y="-17" transform="scale(0.82)" />
+              <use href="#icono-instancia" x="34" y="22" transform="scale(0.82)" />
+            </g>
+
+            <text x="72" y="83" text-anchor="middle" fill="#1e1035" font-size="12.5" font-weight="600">
+              Ajuste de
+            </text>
+            <text x="72" y="99" text-anchor="middle" fill="#1e1035" font-size="12.5" font-weight="600">
+              capacidad
+            </text>
+            <text x="72" y="116" text-anchor="middle" fill="#1e1035" font-size="11" font-weight="500">
+              (escalar o reducir)
+            </text>
+          </g>
+        </g>
+
+        <!-- Flecha 4 -> 1 (Curva superior izquierda) -->
+        <g class="flecha-ciclica" style="--delay: 1.46s">
+          <path d="M 176,272 A 240,240 0 0,1 262,176" fill="none" stroke="#481d88" stroke-width="8" stroke-linecap="round" />
+          <polygon points="282,166 244,162 269,200" fill="#481d88" />
+        </g>
+
+      </svg>
+    </div>
+  </main>
+
+  <script>
+    const btnReplay = document.getElementById('btnReplay');
+    const contenidoAnimado = document.getElementById('contenidoAnimado');
+
+    // Reinicia las animaciones de entrada del diagrama sin recargar la página
+    btnReplay.addEventListener('click', () => {
+      try {
+        contenidoAnimado.style.display = 'none';
+        void contenidoAnimado.offsetWidth; // Fuerza reflujo del DOM
+        contenidoAnimado.style.display = 'block';
+      } catch (error) {
+        console.error('Error al reiniciar la animación:', error);
+      }
+    });
+  </script>
+
+</body>
+</html>
